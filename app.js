@@ -109,6 +109,33 @@ function catchUp() {
   const L = [np && plural(np, "animal", "animaux"), got.kid && plural(got.kid, "enfant"), got.kib && plural(got.kib, "croquette"), got.gift && "1 cadeau", acc && plural(acc, "accessoire"), gear && plural(gear, "accessoire") + " de compagnon"].filter(Boolean);
   return { n: g + b, won: L.length ? `Tu as gagné : ${L.join(", ")} !` : "" };
 }
+// ======================== Applis « Kiné ortho » et « Kiné MSP » (même site) ========================
+// Elles écrivent leurs réponses dans « kine_shared_progress » : { ortho: { bonnes, total, parJour, maj }, msp: {…} }.
+// Ici, chaque nouvelle bonne réponse compte comme une bonne réponse de l'appli (croquettes, animaux, enfants, cadeau du jour)
+// et chaque erreur comme une erreur (animaux « ratés »). « revanat-liaison-v1 » retient ce qui a déjà été compté : rien n'est compté deux fois.
+// XP : +10 par bonne réponse ortho (lienXp). Les bonnes réponses MSP donnent déjà de l'XP via mspOk() (l'appli MSP garde la clé revanat-msp-v1) :
+// pour elles, on ne rajoute donc pas d'XP, seulement les croquettes, animaux et enfants.
+const K_LIEN = "revanat-liaison-v1", LIEN_APPS = { ortho: "Kiné ortho", msp: "Kiné MSP" }, LIEN_XP = { ortho: true, msp: false };
+let LIEN = load(K_LIEN, {}) || {};
+const lienXp = () => { let n = 0; for (const a in LIEN_XP) if (LIEN_XP[a] && LIEN[a]) n += LIEN[a].n || 0; return n; };
+function lienSync() {
+  const S = load("kine_shared_progress", {}) || {}, got = { ok: 0, pet: 0, rate: 0, kid: 0, kib: 0, gift: 0 }, from = [];
+  const run = PET.run, bad = PET.bad; NO_RUN = true;
+  for (const a in LIEN_APPS) {
+    const s = S[a]; if (!s) continue;
+    const ok = Math.max(0, Math.floor(+s.bonnes || 0)), ko = Math.max(0, Math.floor(+s.total || 0) - ok), L = LIEN[a] ||= { vu: 0, vuKo: 0, n: 0 };
+    if (ok < L.vu) L.vu = ok; if (ko < L.vuKo) L.vuKo = ko; // l'autre appli a été remise à zéro : on repart de là, sans rien retirer
+    const g = Math.min(2000, ok - L.vu), b = Math.min(2000, ko - L.vuKo); L.vu += g; L.vuKo += b; L.n += g; // au-delà de 2000, le reste passe à la prochaine ouverture
+    if (g) from.push(`${LIEN_APPS[a]} : ${plural(g, "bonne réponse", "bonnes réponses")}`);
+    for (let i = 0; i < b; i++) { const r = badAnswer(); if (r.rate) got.rate++; }
+    for (let i = 0; i < g; i++) { const r = goodAnswer(); got.ok++; if (LIEN_XP[a]) got.xp = (got.xp || 0) + 10; if (r.pet) got.pet++; if (r.kibble) got.kib++; if (r.kib50) got.kib += KIB50; if (r.kid) got.kid++; if (r.gift) got.gift++; }
+  }
+  NO_RUN = false; PET.run = run; PET.bad = bad; save(K_LIEN, LIEN); save(K_PET, PET);
+  if (!got.ok && !got.rate) return "";
+  const acc = syncUnlocks().length, gear = syncLevel().length, np = got.pet + got.rate;
+  const W = [got.xp && `+${got.xp} XP`, np && plural(np, "animal", "animaux"), got.kid && plural(got.kid, "enfant"), got.kib && plural(got.kib, "croquette"), got.gift && "1 cadeau", acc && plural(acc, "accessoire"), gear && plural(gear, "accessoire") + " de compagnon"].filter(Boolean);
+  return from.length ? `🔗 ${esc(from.join(" · "))}.${W.length ? " Tu gagnes : " + esc(W.join(", ")) + " !" : ""}` : "";
+}
 function importWidget(payload) { // réponses envoyées par le widget (#/sync/<base64>)
   if (!payload) return "";
   let data;
@@ -456,7 +483,7 @@ if (bodyNew) { // reprise des anciennes versions : on ne perd aucun accessoire d
   syncUnlocks(true); save(K_BODY, BODY);
 }
 // ---------- XP et niveaux ----------
-const xp = () => { let n = mspOk(); for (const id in PROG) n += PROG[id].ok || 0; return n * 10 + BODY.got.length * 25; };
+const xp = () => { let n = mspOk() + lienXp(); for (const id in PROG) n += PROG[id].ok || 0; return n * 10 + BODY.got.length * 25; };
 const need = L => 50 * L * (L - 1);
 const level = x => { let L = 1; while (need(L + 1) <= x) L++; return L; };
 const TITLES = [[1, "Première année"], [3, "Palpeuse en herbe"], [5, "Chasseuse d'insertions"], [8, "Dompteuse de nerfs"], [11, "Reine des ligaments"], [14, "Maîtresse du plexus"], [18, "Légende de l'anat"], [22, "Kiné d'or 🏆"], [28, "Déesse de l'anatomie"], [35, "Immortelle du plexus"]];
@@ -1408,9 +1435,14 @@ if (WARD.spent === null) WARD.spent = Math.max(0, xp() - START_XP); save(K_WARD,
 SEEN = load(K_SEEN, null); if (!Array.isArray(SEEN)) markSeen();
 const retro = syncLevel(); save(K_DAILY, DAILY); save(K_TAB, TAB);
 const away = /^#\/sync\//.test(location.hash) ? { n: 0 } : catchUp();
+const lienMsg = lienSync();
 const awayMsg = r => `📲 ${plural(r.n, "réponse")} ${r.n > 1 ? "prises" : "prise"} en compte. ${esc(r.won)}`;
 render();
 if (away.n) toast(awayMsg(away), "ok");
+if (lienMsg) setTimeout(() => toast(lienMsg, "ok"), away.n ? 3200 : 0);
+const lienAgain = () => { const m = lienSync(); if (m) { if (route()[0] !== "quiz") render(); toast(m, "ok"); } };
+document.addEventListener("visibilitychange", () => { if (!document.hidden) lienAgain(); });
+window.addEventListener("storage", e => { if (e.key === "kine_shared_progress") lienAgain(); });
 window.addEventListener("storage", e => { if (e.key !== K_PROG || !e.newValue) return; PROG = load(K_PROG, {}); const w = catchUp(); if (route()[0] !== "quiz") render(); if (w.n) toast(awayMsg(w), "ok"); });
 showDaily(); document.addEventListener("visibilitychange", () => { if (!document.hidden) showDaily(); });
 if (retro.length) toast(`🎁 ${plural(retro.length, "accessoire")} pour ton compagnon, pour tes niveaux déjà atteints !`, "ok");
