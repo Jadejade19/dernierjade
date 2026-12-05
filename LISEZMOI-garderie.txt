@@ -1,0 +1,36 @@
+GARDERIE : ce qu'il faut ajouter sur GitHub
+============================================
+
+1) Déposer le fichier gamif.js à la racine du dépôt (à côté de app.js).
+
+2) Dans index.html, ajouter UNE ligne, juste AVANT la ligne <script src="app.js"></script> :
+
+<script src="gamif.js"></script>
+
+   La fin de index.html doit donc ressembler à :
+   <script src="parc.js"></script>
+   <script src="gamif.js"></script>
+   <script src="app.js"></script>
+
+   (Important : avant app.js et pas après, sinon les nouveaux décors posés
+   disparaissent du parc au rechargement.)
+
+Rien d'autre à changer : app.js, parc.js et sw.js restent tels quels.
+
+Ce que ça fait
+--------------
+- Parc 2800 x 1600 au lieu de 1800 x 1150 (un peu plus de deux fois la surface) :
+  nouvelle zone à droite et en bas, avec chemins, arbres, potager, tulipes et une palissade.
+- Nouvel onglet « 🎁 Surprises » dans « Aménager le parc » : 8 décors avec lesquels les
+  enfants jouent (comme la piscine à balles) : jeux d'eau (gouttes), tas de feuilles
+  (feuilles qui volent), bonhomme de neige (boules de neige), xylophone géant (notes),
+  piñata (bonbons), jardin aux papillons, cerf-volant, canon à confettis.
+  On les gagne : 1 décor surprise toutes les 40 bonnes réponses (rangé dans la réserve,
+  à poser gratuitement). On peut aussi les acheter en XP (90 à 160 XP).
+- Croquettes :
+  * plus de plafond de 10 par jour : toujours 1 croquette toutes les 5 bonnes réponses ;
+  * panier des parents : 1 fois par jour, dès 5 bonnes réponses, 1 croquette par enfant
+    qui n'a pas fini de grandir ;
+  * bonus garderie : toutes les 20 bonnes réponses, 1 croquette pour 3 enfants qui grandissent.
+  Les anciennes règles (20 par niveau, 20 toutes les 50 bonnes réponses) restent.
+- Une ligne d'info en haut de la garderie montre les croquettes et les prochains bonus.
